@@ -34,176 +34,253 @@ class gotxuonghamWidget(ScriptedLoadableModuleWidget, VTKObservationMixin):
         self.logic = None
         self._currentMode = 3 
 
+    def _styleButton(self, btn, variant="primary", tooltip=None):
+        """Áp dụng style nhất quán cho các nút bấm theo vai trò UX."""
+        palettes = {
+            "primary": ("#1976D2", "#1565C0", "#0D47A1", "#FFFFFF", "none"),
+            "secondary": ("#ECEFF1", "#CFD8DC", "#B0BEC5", "#263238", "1px solid #B0BEC5"),
+            "success": ("#2E7D32", "#1B5E20", "#144A17", "#FFFFFF", "none"),
+            "accent": ("#00838F", "#006064", "#004D40", "#FFFFFF", "none"),
+        }
+        bg, hover, pressed, fg, border = palettes.get(variant, palettes["primary"])
+        btn.setCursor(qt.Qt.PointingHandCursor)
+        btn.setMinimumHeight(30)
+        btn.setStyleSheet(f"""
+            QPushButton {{
+                background-color: {bg};
+                color: {fg};
+                border: {border};
+                border-radius: 6px;
+                padding: 6px 12px;
+                font-weight: 600;
+            }}
+            QPushButton:hover {{
+                background-color: {hover};
+            }}
+            QPushButton:pressed {{
+                background-color: {pressed};
+            }}
+            QPushButton:disabled {{
+                background-color: #CFD8DC;
+                color: #78909C;
+            }}
+        """)
+        if tooltip:
+            btn.setToolTip(tooltip)
+
+    def _createSection(self, parentLayout, title, collapsed=False):
+        """Tạo ctkCollapsibleButton chuẩn với padding gọn gàng."""
+        section = ctk.ctkCollapsibleButton()
+        section.text = title
+        section.collapsed = collapsed
+        parentLayout.addWidget(section)
+        layout = qt.QFormLayout(section)
+        layout.setContentsMargins(10, 10, 10, 10)
+        layout.setSpacing(8)
+        layout.setFieldGrowthPolicy(qt.QFormLayout.ExpandingFieldsGrow)
+        return section, layout
+
+    def _createNodeSelector(self, nodeTypes, noneEnabled=False, tooltip="", defaultName=None):
+        """Tạo qMRMLNodeComboBox chuẩn với tùy chọn chọn sẵn node mặc định nếu có."""
+        selector = slicer.qMRMLNodeComboBox()
+        selector.nodeTypes = nodeTypes
+        selector.noneEnabled = noneEnabled
+        selector.addEnabled = False
+        selector.removeEnabled = False
+        selector.setMRMLScene(slicer.mrmlScene)
+        if tooltip:
+            selector.setToolTip(tooltip)
+        if defaultName:
+            node = slicer.mrmlScene.GetFirstNodeByName(defaultName)
+            if node:
+                selector.setCurrentNode(node)
+        return selector
+
     def setup(self):
         ScriptedLoadableModuleWidget.setup(self)
         self.logic = gotxuonghamLogic()
 
-        # --- Layout ---
+        # --- Container chính ---
         uiWidget = qt.QWidget()
         self.layout.addWidget(uiWidget)
-        formLayout = qt.QFormLayout(uiWidget)
+        mainLayout = qt.QVBoxLayout(uiWidget)
+        mainLayout.setContentsMargins(4, 4, 4, 4)
+        mainLayout.setSpacing(10)
 
-        # --- SECTION 0: CHẾ ĐỘ ---
-        modeGroup = qt.QGroupBox("Chế độ nhập điểm mốc")
+        # --- HEADER BANNER ---
+        headerFrame = qt.QFrame()
+        headerFrame.setStyleSheet("""
+            QFrame {
+                background-color: #0D47A1;
+                border-radius: 8px;
+            }
+        """)
+        headerLayout = qt.QVBoxLayout(headerFrame)
+        headerLayout.setContentsMargins(12, 10, 12, 10)
+        headerLayout.setSpacing(2)
+
+        titleLabel = qt.QLabel("GỌT XƯƠNG HÀM & TRƯỢT CẰM")
+        titleLabel.setStyleSheet("color: #FFFFFF; font-size: 14px; font-weight: bold;")
+        subtitleLabel = qt.QLabel("Quy trình: MSP → Đo đạc → Genioplasty → Tính Go → V-Line → Guide & Xuất file")
+        subtitleLabel.setWordWrap(True)
+        subtitleLabel.setStyleSheet("color: #BBDEFB; font-size: 11px;")
+        headerLayout.addWidget(titleLabel)
+        headerLayout.addWidget(subtitleLabel)
+        mainLayout.addWidget(headerFrame)
+
+        # --- SECTION 0: DỮ LIỆU ĐẦU VÀO & CHẾ ĐỘ MSP ---
+        inputGroup = qt.QGroupBox("Thiết lập chung")
+        inputGroup.setStyleSheet("QGroupBox { font-weight: bold; }")
+        inputGroupLayout = qt.QFormLayout(inputGroup)
+        inputGroupLayout.setContentsMargins(10, 10, 10, 10)
+        inputGroupLayout.setSpacing(8)
+        inputGroupLayout.setFieldGrowthPolicy(qt.QFormLayout.ExpandingFieldsGrow)
+
         modeLayout = qt.QHBoxLayout()
-        modeGroup.setLayout(modeLayout)
-        
         self.radio3pt = qt.QRadioButton("3 Điểm (Na, Ba, Op)")
         self.radio3pt.setChecked(True)
         self.radio4pt = qt.QRadioButton("4 Điểm (Na, Ba, Op, IF)")
-        
         modeLayout.addWidget(self.radio3pt)
         modeLayout.addWidget(self.radio4pt)
-        formLayout.addRow(modeGroup)
+        modeLayout.addStretch(1)
+        inputGroupLayout.addRow("Chế độ MSP:", modeLayout)
 
+        self.mandibleSelector = self._createNodeSelector(
+            ["vtkMRMLModelNode"],
+            noneEnabled=True,
+            tooltip="Chọn mô hình xương hàm gốc (mặc định: Mandible).",
+            defaultName="Mandible",
+        )
+        inputGroupLayout.addRow("Xương hàm (Mandible):", self.mandibleSelector)
+
+        self.selectorMe = self._createNodeSelector(
+            ["vtkMRMLMarkupsFiducialNode"],
+            noneEnabled=True,
+            tooltip="Chọn điểm mốc Me (Menton) dùng cho Genioplasty.",
+            defaultName="Me",
+        )
+        inputGroupLayout.addRow("Điểm mốc Me:", self.selectorMe)
+
+        mainLayout.addWidget(inputGroup)
         self.radio3pt.toggled.connect(self.onModeChanged)
         self.radio4pt.toggled.connect(self.onModeChanged)
 
-        # --- SECTION 1: INPUT DATA ---
-        inputCollapsibleButton = ctk.ctkCollapsibleButton()
-        inputCollapsibleButton.text = "1. Tạo MSP và Mirror"
-        formLayout.addRow(inputCollapsibleButton)
-        inputFormLayout = qt.QFormLayout(inputCollapsibleButton)
-        
-        self.btnStep1 = qt.QPushButton("Create")
-        self.btnStep1.setStyleSheet("background-color: #ffcccc; font-weight: bold")
-        inputFormLayout.addRow(self.btnStep1)
+        # --- SECTION 1: TẠO MSP VÀ MIRROR ---
+        _, step1Layout = self._createSection(mainLayout, "1. Tạo MSP và Mirror", collapsed=False)
+        self.btnStep1 = qt.QPushButton("Tạo MSP & Đối xứng")
+        self._styleButton(self.btnStep1, "primary", "Tạo mặt phẳng đối xứng giữa (MSP_Auto) và mô hình đối xứng.")
+        step1Layout.addRow(self.btnStep1)
 
+        # --- SECTION 2: ĐO KHOẢNG CÁCH, GÓC & MẶT PHẲNG ---
+        _, measureLayout = self._createSection(mainLayout, "2. Đo khoảng cách, góc & mặt phẳng", collapsed=True)
 
-        # --- SECTION 1: INPUT DATA ---
-        # --- SECTION 2: DISTANCE & ANGLE ---
-        inputCollapsibleButton = ctk.ctkCollapsibleButton()
-        inputCollapsibleButton.text = "2. Tính khoảng cách và góc"
-        formLayout.addRow(inputCollapsibleButton)
-        inputFormLayout = qt.QFormLayout(inputCollapsibleButton)
+        # Sub-group 2.1: Mặt phẳng chuẩn (2x2 Grid)
+        refPlaneBox = qt.QGroupBox("Mặt phẳng tham chiếu nhanh")
+        refPlaneGrid = qt.QGridLayout(refPlaneBox)
+        refPlaneGrid.setSpacing(6)
 
-        # Button create Frankfort plane
-        self.btnCreateFrankfort = qt.QPushButton("Create Frankfort Plane")
-        self.btnCreateFrankfort.setStyleSheet("background-color: #ccffcc; font-weight: bold")
+        self.btnCreateFrankfort = qt.QPushButton("Frankfort Plane")
+        self._styleButton(self.btnCreateFrankfort, "secondary")
         self.btnCreateFrankfort.clicked.connect(self.onCreateFrankfortPlane)
 
-
-        self.btnCreateMfRnL = qt.QPushButton("Create MfR n MfL Plane")
-        self.btnCreateMfRnL.setStyleSheet("background-color: #ccff13; font-weight: bold")
+        self.btnCreateMfRnL = qt.QPushButton("MfR - MfL Plane")
+        self._styleButton(self.btnCreateMfRnL, "secondary")
         self.btnCreateMfRnL.clicked.connect(self.onCreateMfRnLPlane)
 
-        self.btnCreateOcclusal = qt.QPushButton("Create Occlusal  Plane")
-        self.btnCreateOcclusal.setStyleSheet("background-color: #12ff13; font-weight: bold")
+        self.btnCreateOcclusal = qt.QPushButton("Occlusal Plane")
+        self._styleButton(self.btnCreateOcclusal, "secondary")
         self.btnCreateOcclusal.clicked.connect(self.onCreateOcclusalPlane)
 
-        self.btnCreateMandible = qt.QPushButton("Create Mandible  Plane")
-        self.btnCreateMandible.setStyleSheet("background-color: #12ff13; font-weight: bold")
+        self.btnCreateMandible = qt.QPushButton("Mandible Plane")
+        self._styleButton(self.btnCreateMandible, "secondary")
         self.btnCreateMandible.clicked.connect(self.onCreateMandiblePlane)
 
-        # --- Phần chọn điểm để tạo mặt phẳng mới ---
-        self.customPlaneLabel = qt.QLabel("Create custom plane from points:")
-        self.customPlaneLabel.setStyleSheet("font-weight: bold")
+        refPlaneGrid.addWidget(self.btnCreateFrankfort, 0, 0)
+        refPlaneGrid.addWidget(self.btnCreateMfRnL, 0, 1)
+        refPlaneGrid.addWidget(self.btnCreateOcclusal, 1, 0)
+        refPlaneGrid.addWidget(self.btnCreateMandible, 1, 1)
+        measureLayout.addRow(refPlaneBox)
 
-        self.planePoint1Selector = slicer.qMRMLNodeComboBox()
-        self.planePoint1Selector.nodeTypes = ["vtkMRMLMarkupsFiducialNode"]
-        self.planePoint1Selector.noneEnabled = True
-        self.planePoint1Selector.setMRMLScene(slicer.mrmlScene)
+        # Sub-group 2.2: Tạo mặt phẳng từ 3-4 điểm
+        customPlaneBox = qt.QGroupBox("Tạo mặt phẳng từ 3 hoặc 4 điểm")
+        customPlaneLayout = qt.QFormLayout(customPlaneBox)
+        customPlaneLayout.setSpacing(6)
+        self.customPlaneLabel = qt.QLabel("Chọn 3 điểm (hoặc 4 điểm để khớp SVD):")
+        self.customPlaneLabel.setStyleSheet("color: #546E7A; font-size: 11px;")
+        customPlaneLayout.addRow(self.customPlaneLabel)
 
-        self.planePoint2Selector = slicer.qMRMLNodeComboBox()
-        self.planePoint2Selector.nodeTypes = ["vtkMRMLMarkupsFiducialNode"]
-        self.planePoint2Selector.noneEnabled = True
-        self.planePoint2Selector.setMRMLScene(slicer.mrmlScene)
+        self.planePoint1Selector = self._createNodeSelector(["vtkMRMLMarkupsFiducialNode"], noneEnabled=True)
+        self.planePoint2Selector = self._createNodeSelector(["vtkMRMLMarkupsFiducialNode"], noneEnabled=True)
+        self.planePoint3Selector = self._createNodeSelector(["vtkMRMLMarkupsFiducialNode"], noneEnabled=True)
+        self.planePoint4Selector = self._createNodeSelector(["vtkMRMLMarkupsFiducialNode"], noneEnabled=True)
+        customPlaneLayout.addRow("Điểm 1:", self.planePoint1Selector)
+        customPlaneLayout.addRow("Điểm 2:", self.planePoint2Selector)
+        customPlaneLayout.addRow("Điểm 3:", self.planePoint3Selector)
+        customPlaneLayout.addRow("Điểm 4 (tùy chọn):", self.planePoint4Selector)
 
-        self.planePoint3Selector = slicer.qMRMLNodeComboBox()
-        self.planePoint3Selector.nodeTypes = ["vtkMRMLMarkupsFiducialNode"]
-        self.planePoint3Selector.noneEnabled = True
-        self.planePoint3Selector.setMRMLScene(slicer.mrmlScene)
-
-        self.planePoint4Selector = slicer.qMRMLNodeComboBox()
-        self.planePoint4Selector.nodeTypes = ["vtkMRMLMarkupsFiducialNode"]
-        self.planePoint4Selector.noneEnabled = True
-        self.planePoint4Selector.setMRMLScene(slicer.mrmlScene)
-
-        self.btnCreateCustomPlane = qt.QPushButton("Create Plane from 3 or 4 Points")
-        self.btnCreateCustomPlane.setStyleSheet("background-color: #ffe6cc; font-weight: bold")
+        self.btnCreateCustomPlane = qt.QPushButton("Tạo mặt phẳng (3–4 điểm)")
+        self._styleButton(self.btnCreateCustomPlane, "secondary")
         self.btnCreateCustomPlane.clicked.connect(self.onCreatePlaneFromPoints)
+        customPlaneLayout.addRow(self.btnCreateCustomPlane)
+        measureLayout.addRow(customPlaneBox)
 
+        # Sub-group 2.3: Tạo đường thẳng từ 2 điểm
+        lineBox = qt.QGroupBox("Tạo đường thẳng từ 2 điểm")
+        lineBoxLayout = qt.QFormLayout(lineBox)
+        lineBoxLayout.setSpacing(6)
+        self.linePoint1Selector = self._createNodeSelector(["vtkMRMLMarkupsFiducialNode"])
+        self.linePoint2Selector = self._createNodeSelector(["vtkMRMLMarkupsFiducialNode"])
+        lineBoxLayout.addRow("Điểm đầu:", self.linePoint1Selector)
+        lineBoxLayout.addRow("Điểm cuối:", self.linePoint2Selector)
 
-        # Point selector
-        self.pointASelector = slicer.qMRMLNodeComboBox()
-        self.pointASelector.nodeTypes = ["vtkMRMLMarkupsFiducialNode"]
-        self.pointASelector.setMRMLScene(slicer.mrmlScene)
-
-        self.pointBSelector = slicer.qMRMLNodeComboBox()
-        self.pointBSelector.nodeTypes = ["vtkMRMLMarkupsFiducialNode"]
-        self.pointBSelector.setMRMLScene(slicer.mrmlScene)
-
-        # Plane selector
-        self.planeSelector = slicer.qMRMLNodeComboBox()
-        self.planeSelector.nodeTypes = ["vtkMRMLMarkupsPlaneNode"]
-        self.planeSelector.noneEnabled = True
-        self.planeSelector.setMRMLScene(slicer.mrmlScene)
-
-        self.plane2Selector = slicer.qMRMLNodeComboBox()
-        self.plane2Selector.nodeTypes = ["vtkMRMLMarkupsPlaneNode"]
-        self.plane2Selector.noneEnabled = True
-        self.plane2Selector.setMRMLScene(slicer.mrmlScene)
-
-
-        # Line selector
-        self.lineSelector = slicer.qMRMLNodeComboBox()
-        self.lineSelector.nodeTypes = ["vtkMRMLMarkupsLineNode"]
-        self.lineSelector.noneEnabled = True
-        self.lineSelector.setMRMLScene(slicer.mrmlScene)
-
-        self.linePoint1Selector = slicer.qMRMLNodeComboBox()
-        self.linePoint1Selector.nodeTypes = ["vtkMRMLMarkupsFiducialNode"]
-        self.linePoint1Selector.setMRMLScene(slicer.mrmlScene)
-
-        self.linePoint2Selector = slicer.qMRMLNodeComboBox()
-        self.linePoint2Selector.nodeTypes = ["vtkMRMLMarkupsFiducialNode"]
-        self.linePoint2Selector.setMRMLScene(slicer.mrmlScene)
-
-        self.btnCreateLine = qt.QPushButton("Create Line from 2 Points")
-        self.btnCreateLine.setStyleSheet("background-color: #ccccff; font-weight: bold")
+        self.btnCreateLine = qt.QPushButton("Tạo đường thẳng (2 điểm)")
+        self._styleButton(self.btnCreateLine, "secondary")
         self.btnCreateLine.clicked.connect(self.onCreateLineFromPoints)
+        lineBoxLayout.addRow(self.btnCreateLine)
+        measureLayout.addRow(lineBox)
 
-        self.resultLabel = qt.QLabel("Distance: — mm\nAngle: — °")
-        self.resultLabel.setStyleSheet("font-weight: bold; font-size: 13px")
+        # Sub-group 2.4: Đo khoảng cách & góc
+        calcBox = qt.QGroupBox("Tính khoảng cách & góc")
+        calcLayout = qt.QFormLayout(calcBox)
+        calcLayout.setSpacing(6)
 
-        # Button
-        self.btnStep2 = qt.QPushButton("Calculate")
-        self.btnStep2.setStyleSheet("background-color: #ffcccc; font-weight: bold")
+        self.pointASelector = self._createNodeSelector(["vtkMRMLMarkupsFiducialNode"])
+        self.pointBSelector = self._createNodeSelector(["vtkMRMLMarkupsFiducialNode"])
+        self.planeSelector = self._createNodeSelector(["vtkMRMLMarkupsPlaneNode"], noneEnabled=True)
+        self.plane2Selector = self._createNodeSelector(["vtkMRMLMarkupsPlaneNode"], noneEnabled=True)
+        self.lineSelector = self._createNodeSelector(["vtkMRMLMarkupsLineNode"], noneEnabled=True)
+
+        calcLayout.addRow("Điểm A:", self.pointASelector)
+        calcLayout.addRow("Điểm B:", self.pointBSelector)
+        calcLayout.addRow("Mặt phẳng A:", self.planeSelector)
+        calcLayout.addRow("Mặt phẳng B:", self.plane2Selector)
+        calcLayout.addRow("Đường thẳng:", self.lineSelector)
+
+        self.btnStep2 = qt.QPushButton("Tính toán")
+        self._styleButton(self.btnStep2, "primary")
         self.btnStep2.clicked.connect(self.onCalculate)
+        calcLayout.addRow(self.btnStep2)
 
-        # Layout
-        inputFormLayout.addRow(self.btnCreateFrankfort)
-        inputFormLayout.addRow(self.btnCreateMfRnL)
-        inputFormLayout.addRow(self.btnCreateOcclusal)
-        inputFormLayout.addRow(self.btnCreateMandible)
+        resultFrame = qt.QFrame()
+        resultFrame.setStyleSheet("""
+            QFrame {
+                background-color: #F5F7FA;
+                border: 1px solid #CFD8DC;
+                border-radius: 6px;
+                padding: 6px;
+            }
+        """)
+        resultFrameLayout = qt.QVBoxLayout(resultFrame)
+        resultFrameLayout.setContentsMargins(8, 6, 8, 6)
+        self.resultLabel = qt.QLabel("Distance: — mm\nAngle: — °")
+        self.resultLabel.setStyleSheet("font-weight: bold; font-size: 13px; color: #1A237E; border: none;")
+        resultFrameLayout.addWidget(self.resultLabel)
+        calcLayout.addRow(resultFrame)
+        measureLayout.addRow(calcBox)
 
-        inputFormLayout.addRow(self.customPlaneLabel)
-        inputFormLayout.addRow("Plane Point 1:", self.planePoint1Selector)
-        inputFormLayout.addRow("Plane Point 2:", self.planePoint2Selector)
-        inputFormLayout.addRow("Plane Point 3:", self.planePoint3Selector)
-        inputFormLayout.addRow("Plane Point 4 (optional):", self.planePoint4Selector)
-        inputFormLayout.addRow(self.btnCreateCustomPlane)
+        # --- SECTION 3: GENIOPLASTY (TRƯỢT CẰM) ---
+        _, genioFormLayout = self._createSection(mainLayout, "3. Genioplasty (Trượt cằm trước)", collapsed=False)
 
-        inputFormLayout.addRow("Point A:", self.pointASelector)
-        inputFormLayout.addRow("Point B:", self.pointBSelector)
-        inputFormLayout.addRow("Plane A:", self.planeSelector)
-        inputFormLayout.addRow("Plane B:", self.plane2Selector)
-        inputFormLayout.addRow("Line Point 1:", self.linePoint1Selector)
-        inputFormLayout.addRow("Line Point 2:", self.linePoint2Selector)
-        inputFormLayout.addRow(self.btnCreateLine)
-
-        inputFormLayout.addRow("Line:", self.lineSelector)
-        inputFormLayout.addRow(self.btnStep2)
-        inputFormLayout.addRow(self.resultLabel)
-
-
-        # --- SECTION 2: GENIOPLASTY (TRƯỢT CẰM) ---
-        genioCollapsibleButton = ctk.ctkCollapsibleButton()
-        genioCollapsibleButton.text = "3. Genioplasty (Trượt cằm trước)"
-        formLayout.addRow(genioCollapsibleButton)
-        genioFormLayout = qt.QFormLayout(genioCollapsibleButton)
-
-        # B2.1: Chọn đường cắt L (Tương tự OC)
         self.lCutCurveSelector = slicer.qMRMLNodeComboBox()
         self.lCutCurveSelector.nodeTypes = ["vtkMRMLMarkupsCurveNode", "vtkMRMLMarkupsLineNode"]
         self.lCutCurveSelector.setMRMLScene(slicer.mrmlScene)
@@ -212,35 +289,37 @@ class gotxuonghamWidget(ScriptedLoadableModuleWidget, VTKObservationMixin):
         self.lCutCurveSelector.setToolTip("Chọn đường xác định vị trí L-cut.")
         genioFormLayout.addRow("Đường cắt L (Curve/Line):", self.lCutCurveSelector)
 
-        self.btnMirrorLCut = qt.QPushButton("B3.1: Đối xứng đường L-cut (R -> L)")
-        self.btnMirrorLCut.setStyleSheet("background-color: #ffcccc; font-weight: bold")
-        genioFormLayout.addRow(self.btnMirrorLCut)
-        self.btnMirrorLCut.connect('clicked(bool)', self.onMirrorLCut)
+        genioBtnRow = qt.QHBoxLayout()
+        genioBtnRow.setSpacing(6)
+        self.btnMirrorLCut = qt.QPushButton("B3.1: Đối xứng L-cut")
+        self._styleButton(self.btnMirrorLCut, "secondary", "Tạo đường L_Mirror đối xứng qua MSP (R → L).")
+        self.btnInitGenio = qt.QPushButton("B3.2: Tạo mặt phẳng cắt")
+        self._styleButton(self.btnInitGenio, "secondary", "Tạo mặt phẳng Genio_Cut_Plane từ đường L.")
+        genioBtnRow.addWidget(self.btnMirrorLCut)
+        genioBtnRow.addWidget(self.btnInitGenio)
+        genioFormLayout.addRow(genioBtnRow)
 
-        self.btnInitGenio = qt.QPushButton("B3.2: Tạo mặt phẳng cắt cằm")
-        self.btnInitGenio.setStyleSheet("background-color: #ffcccc; font-weight: bold")
         self.btnExecGenio = qt.QPushButton("B3.3: Cắt & Trượt cằm")
-        self.btnExecGenio.setStyleSheet("background-color: #ffcccc; font-weight: bold")
-        
-
-        genioLabel = qt.QLabel("Lưu ý: Sau khi cắt, hãy kéo Widget để trượt xương.\nĐiểm Me sẽ tự động di chuyển theo mảnh cằm.")
-        genioLabel.setStyleSheet("font-style: italic; color: #555;")
-
-        genioFormLayout.addRow(self.btnInitGenio)
+        self._styleButton(self.btnExecGenio, "primary", "Thực hiện cắt cằm trên xương hàm gốc.")
         genioFormLayout.addRow(self.btnExecGenio)
+
+        genioLabel = qt.QLabel("💡 Sau khi cắt, kéo Widget trong 3D View để trượt xương. Điểm Me sẽ tự động di chuyển theo mảnh cằm.")
+        genioLabel.setWordWrap(True)
+        genioLabel.setStyleSheet("""
+            QLabel {
+                background-color: #FFF8E1;
+                color: #5D4037;
+                border: 1px solid #FFE082;
+                border-radius: 5px;
+                padding: 6px 8px;
+                font-size: 11px;
+            }
+        """)
         genioFormLayout.addRow(genioLabel)
 
-        # Kết nối tín hiệu
-        self.btnInitGenio.connect('clicked(bool)', self.onInitGenio)
-        self.btnExecGenio.connect('clicked(bool)', self.onExecGenio)
+        # --- SECTION 4: TÍNH TOÁN GO (SAU KHI TRƯỢT CẰM) ---
+        _, paramLayout = self._createSection(mainLayout, "4. Tính toán Go (Dựa trên Me mới)", collapsed=False)
 
-        # --- SECTION 3: TÍNH TOÁN GO (SAU KHI TRƯỢT CẰM) ---
-        paramCollapsibleButton = ctk.ctkCollapsibleButton()
-        paramCollapsibleButton.text = "4. Tính toán Go (Dựa trên Me mới)"
-        formLayout.addRow(paramCollapsibleButton)
-        paramLayout = qt.QFormLayout(paramCollapsibleButton)
-
-        # Góc hàm
         self.angleSlider = ctk.ctkSliderWidget()
         self.angleSlider.singleStep = 1.0
         self.angleSlider.minimum = 90.0
@@ -249,36 +328,23 @@ class gotxuonghamWidget(ScriptedLoadableModuleWidget, VTKObservationMixin):
         self.angleSlider.suffix = " °"
         paramLayout.addRow("Góc hàm mục tiêu:", self.angleSlider)
 
-        # Điểm Lồi cầu
-        # self.selectorCoR = self.createFiducialSelector("CoR (Lồi cầu Phải)")
-        # paramLayout.addRow("CoR (Phải):", self.selectorCoR)
-        # self.selectorCoL = self.createFiducialSelector("CoL (Lồi cầu Trái)")
-        # paramLayout.addRow("CoL (Trái):", self.selectorCoL)
-        # self.selectorGoR = self.createFiducialSelector("GoR")
-        # paramLayout.addRow("GoR (Phải):", self.selectorGoR)
-        # self.selectorGoL = self.createFiducialSelector("GoL")
-        # paramLayout.addRow("GoL (Trái):", self.selectorGoL)
-        
         self.btnStep3 = qt.QPushButton("Tính điểm Go mới")
-        self.btnStep3.setStyleSheet("background-color: #ffcccc; font-weight: bold")
+        self._styleButton(self.btnStep3, "primary", "Tính toán lại điểm Gonion (GoR, GoL) theo góc hàm mục tiêu.")
         paramLayout.addRow(self.btnStep3)
 
-        # --- SECTION 4: V-LINE CUT ---
-        actionsCollapsibleButton = ctk.ctkCollapsibleButton()
-        actionsCollapsibleButton.text = "5. Cắt V-Line (Gọt hàm)"
-        formLayout.addRow(actionsCollapsibleButton)
-        actionsFormLayout = qt.QFormLayout(actionsCollapsibleButton)
+        # --- SECTION 5: V-LINE CUT ---
+        _, actionsFormLayout = self._createSection(mainLayout, "5. Cắt V-Line (Gọt hàm)", collapsed=False)
 
         self.curveSelector = slicer.qMRMLNodeComboBox()
         self.curveSelector.nodeTypes = ["vtkMRMLMarkupsCurveNode"]
         self.curveSelector.setMRMLScene(slicer.mrmlScene)
+        self.curveSelector.setToolTip("Chọn đường cong cắt xương OC.")
         actionsFormLayout.addRow("Đường cong (OC):", self.curveSelector)
 
         self.btnOCMirror = qt.QPushButton("Tạo OC Mirror (Đối xứng OC)")
-        self.btnOCMirror.setStyleSheet("background-color: #ffcccc; font-weight: bold")
+        self._styleButton(self.btnOCMirror, "secondary", "Tạo đường OC_Mirror đối xứng qua MSP.")
         actionsFormLayout.addRow(self.btnOCMirror)
 
-        # Góc cắt (Yaw)
         self.yawSlider = ctk.ctkSliderWidget()
         self.yawSlider.singleStep = 1.0
         self.yawSlider.minimum = -180.0
@@ -287,82 +353,77 @@ class gotxuonghamWidget(ScriptedLoadableModuleWidget, VTKObservationMixin):
         self.yawSlider.suffix = " °"
         actionsFormLayout.addRow("Góc nghiêng cắt (Yaw):", self.yawSlider)
 
-        self.btnStep4 = qt.QPushButton("Tạo mặt cắt - cắt xương")
-        self.btnStep4.setStyleSheet("background-color: #ffcccc; font-weight: bold")
+        self.btnStep4 = qt.QPushButton("Tạo mặt cắt & Cắt xương")
+        self._styleButton(self.btnStep4, "primary", "Dựng mặt cắt Bishop Frame và tách mảnh xương hàm.")
         actionsFormLayout.addRow(self.btnStep4)
 
-        # --- SECTION 5: GUIDE & EXPORT ---
-        exportCollapsibleButton = ctk.ctkCollapsibleButton()
-        exportCollapsibleButton.text = "6. Guide & Xuất file"
+        # --- SECTION 6: GUIDE & EXPORT STL ---
+        _, exportFormLayout = self._createSection(mainLayout, "6. Tạo máng (Guide) & Xuất STL", collapsed=False)
 
-        formLayout.addRow(exportCollapsibleButton)
-        exportFormLayout = qt.QFormLayout(exportCollapsibleButton)
-        # Clearance
+        guideParamsLayout = qt.QHBoxLayout()
+        guideParamsLayout.setSpacing(10)
+
         self.clearanceSpinBox = qt.QDoubleSpinBox()
         self.clearanceSpinBox.setMinimum(0.0)
         self.clearanceSpinBox.setMaximum(10.0)
         self.clearanceSpinBox.setSingleStep(0.1)
-        self.clearanceSpinBox.setValue(0.2)  # default
-        exportFormLayout.addRow("Clearance:", self.clearanceSpinBox)
+        self.clearanceSpinBox.setValue(0.2)
+        self.clearanceSpinBox.setSuffix(" mm")
 
-        # Shell
         self.shellSpinBox = qt.QDoubleSpinBox()
         self.shellSpinBox.setMinimum(0.0)
         self.shellSpinBox.setMaximum(10.0)
         self.shellSpinBox.setSingleStep(0.1)
-        self.shellSpinBox.setValue(2.0)  # default
-        exportFormLayout.addRow("Shell:", self.shellSpinBox)
+        self.shellSpinBox.setValue(2.0)
+        self.shellSpinBox.setSuffix(" mm")
 
-        self.btnStep5 = qt.QPushButton("Tạo máng (Band Guide)")
-        self.btnStep5.setStyleSheet("background-color: #ffcccc; font-weight: bold")
+        guideParamsLayout.addWidget(qt.QLabel("Clearance:"))
+        guideParamsLayout.addWidget(self.clearanceSpinBox)
+        guideParamsLayout.addWidget(qt.QLabel("Shell:"))
+        guideParamsLayout.addWidget(self.shellSpinBox)
+        exportFormLayout.addRow("Thông số máng:", guideParamsLayout)
+
+        guideBtnRow = qt.QHBoxLayout()
+        guideBtnRow.setSpacing(6)
+        self.btnStep5 = qt.QPushButton("Tạo máng (Guide)")
+        self._styleButton(self.btnStep5, "accent", "Tạo máng hướng dẫn phẫu thuật ôm xương.")
         self.btnStep6 = qt.QPushButton("Xuất STL")
-        self.btnStep6.setStyleSheet("background-color: #ffcccc; font-weight: bold")
-        exportFormLayout.addRow(self.btnStep5)
-        exportFormLayout.addRow(self.btnStep6)
+        self._styleButton(self.btnStep6, "success", "Xuất các mảnh xương và máng hướng dẫn ra file STL.")
+        guideBtnRow.addWidget(self.btnStep5)
+        guideBtnRow.addWidget(self.btnStep6)
+        exportFormLayout.addRow(guideBtnRow)
 
+        # --- SECTION 7: EXPORT REPORT ---
+        _, reportFormLayout = self._createSection(mainLayout, "7. Xuất báo cáo kết quả", collapsed=True)
 
-         # --- SECTION 6: EXPORT REPORT ---
-        # --- SECTION 6: EXPORT REPORT ---
-        exportREPORT = ctk.ctkCollapsibleButton()
-        exportREPORT.text = "7. Xuất báo cáo kết quả"
-        formLayout.addRow(exportREPORT)
-        exportFormLayout = qt.QFormLayout(exportREPORT)
-
-        # Thêm các ô điền nội dung
         self.patientNameEntry = qt.QLineEdit()
         self.patientNameEntry.placeholderText = "Nhập tên bệnh nhân..."
-        exportFormLayout.addRow("Tên bệnh nhân:", self.patientNameEntry)
+        reportFormLayout.addRow("Tên bệnh nhân:", self.patientNameEntry)
 
         self.patientIdEntry = qt.QLineEdit()
         self.patientIdEntry.placeholderText = "Nhập mã số (ID)..."
-        exportFormLayout.addRow("Mã số:", self.patientIdEntry)
+        reportFormLayout.addRow("Mã số:", self.patientIdEntry)
 
         self.notesEntry = qt.QTextEdit()
         self.notesEntry.placeholderText = "Nhập ghi chú thêm nếu có..."
-        self.notesEntry.setMaximumHeight(60) # Giới hạn chiều cao cho gọn
-        exportFormLayout.addRow("Ghi chú:", self.notesEntry)
+        self.notesEntry.setMaximumHeight(64)
+        reportFormLayout.addRow("Ghi chú:", self.notesEntry)
 
-        
         self.btnStep7 = qt.QPushButton("Xuất XLSX Report")
-        self.btnStep7.setStyleSheet("background-color: #ffcccc; font-weight: bold")
+        self._styleButton(self.btnStep7, "success", "Xuất bảng thông số đo đạc và ghi chú ra file Excel (.xlsx).")
         self.btnStep7.clicked.connect(self.onExportXLSX)
-        exportFormLayout.addRow(self.btnStep7)
+        reportFormLayout.addRow(self.btnStep7)
 
-
-        # Connect signals
-        self.btnStep1.connect('clicked(bool)', self.onStep1)
-        self.btnStep2.connect('clicked(bool)', self.onStep2)
-        self.btnStep3.connect('clicked(bool)', self.onStep3)
-        self.btnStep4.connect('clicked(bool)', self.onStep4)
-        self.btnStep5.connect('clicked(bool)', self.onStep5)
-        self.btnStep6.connect('clicked(bool)', self.onStep6)
-
-        self.btnOCMirror.connect('clicked(bool)', self.onOCMirror)
-
-        
-        # Connect Genio signals
-        self.btnInitGenio.connect('clicked(bool)', self.onInitGenio)
-        self.btnExecGenio.connect('clicked(bool)', self.onExecGenio)
+        # --- Connect signals (mỗi nút chỉ kết nối 1 lần) ---
+        self.btnStep1.clicked.connect(self.onStep1)
+        self.btnMirrorLCut.clicked.connect(self.onMirrorLCut)
+        self.btnInitGenio.clicked.connect(self.onInitGenio)
+        self.btnExecGenio.clicked.connect(self.onExecGenio)
+        self.btnStep3.clicked.connect(self.onStep3)
+        self.btnOCMirror.clicked.connect(self.onOCMirror)
+        self.btnStep4.clicked.connect(self.onStep4)
+        self.btnStep5.clicked.connect(self.onStep5)
+        self.btnStep6.clicked.connect(self.onStep6)
 
         self.layout.addStretch(1)
 
@@ -1153,7 +1214,7 @@ class gotxuonghamWidget(ScriptedLoadableModuleWidget, VTKObservationMixin):
 
             yaw_val = self.yawSlider.value
             curveNode = self.curveSelector.currentNode()
-            mandibleNode = slicer.util.getNode('Mandible')
+            mandibleNode = self.mandibleSelector.currentNode() or slicer.util.getNode('Mandible')
             
 
             # Logic sẽ tự động tìm 'Mandible_Body' (kết quả của genio) để cắt tiếp
@@ -1580,14 +1641,17 @@ class gotxuonghamLogic(ScriptedLoadableModuleLogic):
         """
         # Danh sách các node quan trọng cần xuất
         nodes = [
-            "bone_1",           # Mảnh xương gọt phải
-            "bone_2",
-            "Mang_R_1",           # Mảnh xương gọt trái
-            "Mang_R_2",
-            "Mang_L_1",           # Mảnh xương gọt trái
-            "Mang_L_2",
-            "Final_Guide_bone_1",     # Máng hướng dẫn phải
-            "Final_Guide_bone_2"      # Máng hướng dẫn trái
+            "bone_1",                   # Mảnh xương gọt phải
+            "bone_2",                   # Mảnh xương gọt trái
+            "temp_mand_after_right_left", # Gom 2 mảnh bone_1 và bone_2
+            "temp_mand_after_right",    # Xương hàm sau khi cắt phải
+            "temp_mand_after_left",     # Xương hàm sau khi cắt trái
+            "Mang_R_1",                 # Máng phải 1
+            "Mang_R_2",                 # Máng phải 2
+            "Mang_L_1",                 # Máng trái 1
+            "Mang_L_2",                 # Máng trái 2
+            "Final_Guide_bone_1",       # Máng hướng dẫn phải
+            "Final_Guide_bone_2"        # Máng hướng dẫn trái
         ]
         
         count = 0
@@ -2422,6 +2486,21 @@ class gotxuonghamLogic(ScriptedLoadableModuleLogic):
 
         if bone_L_pd:
             self.create_model_node("bone_2", bone_L_pd, color=(1.0, 0.9, 0.5), opacity=1)
+
+        # Gom bone_1 và bone_2 thành temp_mand_after_right_left
+        if bone_R_pd or bone_L_pd:
+            append_bones = vtk.vtkAppendPolyData()
+            if bone_R_pd:
+                append_bones.AddInputData(bone_R_pd)
+            if bone_L_pd:
+                append_bones.AddInputData(bone_L_pd)
+            append_bones.Update()
+
+            clean_bones = vtk.vtkCleanPolyData()
+            clean_bones.SetInputConnection(append_bones.GetOutputPort())
+            clean_bones.Update()
+
+            self.create_model_node("temp_mand_after_right_left", clean_bones.GetOutput(), color=(1.0, 0.9, 0.5), opacity=1)
 
         # if mand_final:
         #     self.create_model_node("mandible_final", mand_final, color=(0.9, 0.9, 0.9), opacity=1.0)
