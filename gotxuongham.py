@@ -34,24 +34,27 @@ class gotxuonghamWidget(ScriptedLoadableModuleWidget, VTKObservationMixin):
         self.logic = None
         self._currentMode = 3 
 
-    def _styleButton(self, btn, variant="primary", tooltip=None):
+    def _styleButton(self, btn, variant="primary", tooltip=None, size="md"):
         """Áp dụng style nhất quán cho các nút bấm theo vai trò UX."""
         palettes = {
-            "primary": ("#1976D2", "#1565C0", "#0D47A1", "#FFFFFF", "none"),
-            "secondary": ("#ECEFF1", "#CFD8DC", "#B0BEC5", "#263238", "1px solid #B0BEC5"),
-            "success": ("#2E7D32", "#1B5E20", "#144A17", "#FFFFFF", "none"),
-            "accent": ("#00838F", "#006064", "#004D40", "#FFFFFF", "none"),
+            "primary": ("#2563EB", "#1D4ED8", "#1E40AF", "#FFFFFF", "1px solid #1D4ED8"),
+            "secondary": ("#F8FAFC", "#EFF6FF", "#DBEAFE", "#1E293B", "1px solid #CBD5E1"),
+            "success": ("#16A34A", "#15803D", "#166534", "#FFFFFF", "1px solid #15803D"),
+            "accent": ("#0891B2", "#0E7490", "#155E75", "#FFFFFF", "1px solid #0E7490"),
         }
         bg, hover, pressed, fg, border = palettes.get(variant, palettes["primary"])
+        min_h = 36 if size == "lg" else 30
+        font_sz = "12.5px" if size == "lg" else "12px"
         btn.setCursor(qt.Qt.PointingHandCursor)
-        btn.setMinimumHeight(30)
+        btn.setMinimumHeight(min_h)
         btn.setStyleSheet(f"""
             QPushButton {{
                 background-color: {bg};
                 color: {fg};
                 border: {border};
-                border-radius: 6px;
-                padding: 6px 12px;
+                border-radius: 7px;
+                padding: 6px 14px;
+                font-size: {font_sz};
                 font-weight: 600;
             }}
             QPushButton:hover {{
@@ -61,8 +64,9 @@ class gotxuonghamWidget(ScriptedLoadableModuleWidget, VTKObservationMixin):
                 background-color: {pressed};
             }}
             QPushButton:disabled {{
-                background-color: #CFD8DC;
-                color: #78909C;
+                background-color: #E2E8F0;
+                color: #94A3B8;
+                border: 1px solid #CBD5E1;
             }}
         """)
         if tooltip:
@@ -75,8 +79,8 @@ class gotxuonghamWidget(ScriptedLoadableModuleWidget, VTKObservationMixin):
         section.collapsed = collapsed
         parentLayout.addWidget(section)
         layout = qt.QFormLayout(section)
-        layout.setContentsMargins(10, 10, 10, 10)
-        layout.setSpacing(8)
+        layout.setContentsMargins(12, 12, 12, 12)
+        layout.setSpacing(9)
         layout.setFieldGrowthPolicy(qt.QFormLayout.ExpandingFieldsGrow)
         return section, layout
 
@@ -102,41 +106,158 @@ class gotxuonghamWidget(ScriptedLoadableModuleWidget, VTKObservationMixin):
 
         # --- Container chính ---
         uiWidget = qt.QWidget()
+        uiWidget.setObjectName("gotHamRoot")
+        uiWidget.setStyleSheet("""
+            #gotHamRoot {
+                background-color: #F1F5F9;
+            }
+            #gotHamRoot QLabel {
+                color: #334155;
+                background: transparent;
+                font-size: 12px;
+            }
+            #gotHamRoot QGroupBox {
+                background-color: #FFFFFF;
+                border: 1px solid #E2E8F0;
+                border-radius: 10px;
+                margin-top: 12px;
+                padding: 12px 10px 10px 10px;
+                font-weight: 700;
+                font-size: 12px;
+                color: #0F172A;
+            }
+            #gotHamRoot QGroupBox::title {
+                subcontrol-origin: margin;
+                subcontrol-position: top left;
+                left: 12px;
+                padding: 2px 8px;
+                background-color: #EFF6FF;
+                color: #1E40AF;
+                border: 1px solid #BFDBFE;
+                border-radius: 6px;
+                font-weight: 700;
+                font-size: 11px;
+            }
+            #gotHamRoot ctkCollapsibleButton {
+                background-color: #FFFFFF;
+                border: 1px solid #CBD5E1;
+                border-radius: 10px;
+                padding: 6px 10px;
+                font-weight: 700;
+                font-size: 12px;
+                color: #0F172A;
+            }
+            #gotHamRoot ctkCollapsibleButton:hover {
+                border-color: #60A5FA;
+                background-color: #F8FAFC;
+            }
+            #gotHamRoot ctkCollapsibleButton:checked {
+                border-color: #93C5FD;
+            }
+            #gotHamRoot QLineEdit,
+            #gotHamRoot QTextEdit,
+            #gotHamRoot QDoubleSpinBox {
+                background-color: #F8FAFC;
+                color: #0F172A;
+                border: 1px solid #CBD5E1;
+                border-radius: 6px;
+                padding: 5px 8px;
+                font-size: 12px;
+            }
+            #gotHamRoot QLineEdit:focus,
+            #gotHamRoot QTextEdit:focus,
+            #gotHamRoot QDoubleSpinBox:focus {
+                border: 1.5px solid #2563EB;
+                background-color: #FFFFFF;
+            }
+            #gotHamRoot QRadioButton {
+                color: #1E293B;
+                spacing: 6px;
+                font-size: 12px;
+                font-weight: 500;
+                background: transparent;
+            }
+        """)
         self.layout.addWidget(uiWidget)
         mainLayout = qt.QVBoxLayout(uiWidget)
-        mainLayout.setContentsMargins(4, 4, 4, 4)
+        mainLayout.setContentsMargins(8, 8, 8, 8)
         mainLayout.setSpacing(10)
 
         # --- HEADER BANNER ---
         headerFrame = qt.QFrame()
         headerFrame.setStyleSheet("""
             QFrame {
-                background-color: #0D47A1;
-                border-radius: 8px;
+                background: qlineargradient(
+                    x1:0, y1:0, x2:1, y2:1,
+                    stop:0 #0F172A,
+                    stop:0.55 #1E3A8A,
+                    stop:1 #0E7490
+                );
+                border: 1px solid #1E40AF;
+                border-radius: 12px;
             }
         """)
         headerLayout = qt.QVBoxLayout(headerFrame)
-        headerLayout.setContentsMargins(12, 10, 12, 10)
-        headerLayout.setSpacing(2)
+        headerLayout.setContentsMargins(14, 12, 14, 12)
+        headerLayout.setSpacing(6)
 
+        headerTopRow = qt.QHBoxLayout()
+        headerTopRow.setSpacing(8)
         titleLabel = qt.QLabel("GỌT XƯƠNG HÀM & TRƯỢT CẰM")
-        titleLabel.setStyleSheet("color: #FFFFFF; font-size: 14px; font-weight: bold;")
-        subtitleLabel = qt.QLabel("Quy trình: MSP → Đo đạc → Genioplasty → Tính Go → V-Line → Guide & Xuất file")
+        titleLabel.setStyleSheet("color: #FFFFFF; font-size: 15px; font-weight: 800; letter-spacing: 0.4px; border: none;")
+        badgeLabel = qt.QLabel("V1.0 • 3D Slicer")
+        badgeLabel.setStyleSheet("""
+            color: #E0F2FE;
+            background-color: rgba(255, 255, 255, 0.16);
+            border: 1px solid rgba(255, 255, 255, 0.28);
+            border-radius: 10px;
+            padding: 2px 9px;
+            font-size: 10px;
+            font-weight: 700;
+        """)
+        reloadButton = qt.QPushButton("↻ Reload")
+        reloadButton.setCursor(qt.Qt.PointingHandCursor)
+        reloadButton.setToolTip("Reload lại code module gotxuongham mà không cần tắt 3D Slicer")
+        reloadButton.setStyleSheet("""
+            QPushButton {
+                color: #FFFFFF;
+                background-color: rgba(255, 255, 255, 0.16);
+                border: 1px solid rgba(255, 255, 255, 0.35);
+                border-radius: 8px;
+                padding: 3px 10px;
+                font-size: 11px;
+                font-weight: 700;
+            }
+            QPushButton:hover {
+                background-color: rgba(255, 255, 255, 0.28);
+            }
+            QPushButton:pressed {
+                background-color: rgba(255, 255, 255, 0.10);
+            }
+        """)
+        reloadButton.connect("clicked(bool)", lambda: slicer.util.reloadScriptedModule(getattr(self, "moduleName", "gotxuongham")))
+
+        headerTopRow.addWidget(titleLabel)
+        headerTopRow.addStretch(1)
+        headerTopRow.addWidget(badgeLabel)
+        headerTopRow.addWidget(reloadButton)
+
+        subtitleLabel = qt.QLabel("Quy trình: MSP  →  Đo đạc  →  Genioplasty  →  Tính Go  →  V-Line  →  Guide & STL")
         subtitleLabel.setWordWrap(True)
-        subtitleLabel.setStyleSheet("color: #BBDEFB; font-size: 11px;")
-        headerLayout.addWidget(titleLabel)
+        subtitleLabel.setStyleSheet("color: #BAE6FD; font-size: 11px; font-weight: 500; border: none;")
+        headerLayout.addLayout(headerTopRow)
         headerLayout.addWidget(subtitleLabel)
         mainLayout.addWidget(headerFrame)
 
         # --- SECTION 0: DỮ LIỆU ĐẦU VÀO & CHẾ ĐỘ MSP ---
         inputGroup = qt.QGroupBox("Thiết lập chung")
-        inputGroup.setStyleSheet("QGroupBox { font-weight: bold; }")
         inputGroupLayout = qt.QFormLayout(inputGroup)
-        inputGroupLayout.setContentsMargins(10, 10, 10, 10)
-        inputGroupLayout.setSpacing(8)
+        inputGroupLayout.setContentsMargins(10, 12, 10, 10)
+        inputGroupLayout.setSpacing(9)
         inputGroupLayout.setFieldGrowthPolicy(qt.QFormLayout.ExpandingFieldsGrow)
 
         modeLayout = qt.QHBoxLayout()
+        modeLayout.setSpacing(12)
         self.radio3pt = qt.QRadioButton("3 Điểm (Na, Ba, Op)")
         self.radio3pt.setChecked(True)
         self.radio4pt = qt.QRadioButton("4 Điểm (Na, Ba, Op, IF)")
@@ -166,9 +287,13 @@ class gotxuonghamWidget(ScriptedLoadableModuleWidget, VTKObservationMixin):
         self.radio4pt.toggled.connect(self.onModeChanged)
 
         # --- SECTION 1: TẠO MSP VÀ MIRROR ---
-        _, step1Layout = self._createSection(mainLayout, "1. Tạo MSP và Mirror", collapsed=False)
+        _, step1Layout = self._createSection(mainLayout, "1. Tạo MSP & Mặt phẳng đối xứng", collapsed=False)
+        step1Hint = qt.QLabel("Tự động dựng mặt phẳng dọc giữa (MSP_Auto) và mô hình đối xứng qua MSP.")
+        step1Hint.setWordWrap(True)
+        step1Hint.setStyleSheet("color: #64748B; font-size: 11px;")
+        step1Layout.addRow(step1Hint)
         self.btnStep1 = qt.QPushButton("Tạo MSP & Đối xứng")
-        self._styleButton(self.btnStep1, "primary", "Tạo mặt phẳng đối xứng giữa (MSP_Auto) và mô hình đối xứng.")
+        self._styleButton(self.btnStep1, "primary", "Tạo mặt phẳng đối xứng giữa (MSP_Auto) và mô hình đối xứng.", size="lg")
         step1Layout.addRow(self.btnStep1)
 
         # --- SECTION 2: ĐO KHOẢNG CÁCH, GÓC & MẶT PHẲNG ---
@@ -177,7 +302,7 @@ class gotxuonghamWidget(ScriptedLoadableModuleWidget, VTKObservationMixin):
         # Sub-group 2.1: Mặt phẳng chuẩn (2x2 Grid)
         refPlaneBox = qt.QGroupBox("Mặt phẳng tham chiếu nhanh")
         refPlaneGrid = qt.QGridLayout(refPlaneBox)
-        refPlaneGrid.setSpacing(6)
+        refPlaneGrid.setSpacing(8)
 
         self.btnCreateFrankfort = qt.QPushButton("Frankfort Plane")
         self._styleButton(self.btnCreateFrankfort, "secondary")
@@ -204,9 +329,9 @@ class gotxuonghamWidget(ScriptedLoadableModuleWidget, VTKObservationMixin):
         # Sub-group 2.2: Tạo mặt phẳng từ 3-4 điểm
         customPlaneBox = qt.QGroupBox("Tạo mặt phẳng từ 3 hoặc 4 điểm")
         customPlaneLayout = qt.QFormLayout(customPlaneBox)
-        customPlaneLayout.setSpacing(6)
+        customPlaneLayout.setSpacing(7)
         self.customPlaneLabel = qt.QLabel("Chọn 3 điểm (hoặc 4 điểm để khớp SVD):")
-        self.customPlaneLabel.setStyleSheet("color: #546E7A; font-size: 11px;")
+        self.customPlaneLabel.setStyleSheet("color: #64748B; font-size: 11px;")
         customPlaneLayout.addRow(self.customPlaneLabel)
 
         self.planePoint1Selector = self._createNodeSelector(["vtkMRMLMarkupsFiducialNode"], noneEnabled=True)
@@ -227,7 +352,7 @@ class gotxuonghamWidget(ScriptedLoadableModuleWidget, VTKObservationMixin):
         # Sub-group 2.3: Tạo đường thẳng từ 2 điểm
         lineBox = qt.QGroupBox("Tạo đường thẳng từ 2 điểm")
         lineBoxLayout = qt.QFormLayout(lineBox)
-        lineBoxLayout.setSpacing(6)
+        lineBoxLayout.setSpacing(7)
         self.linePoint1Selector = self._createNodeSelector(["vtkMRMLMarkupsFiducialNode"])
         self.linePoint2Selector = self._createNodeSelector(["vtkMRMLMarkupsFiducialNode"])
         lineBoxLayout.addRow("Điểm đầu:", self.linePoint1Selector)
@@ -242,7 +367,7 @@ class gotxuonghamWidget(ScriptedLoadableModuleWidget, VTKObservationMixin):
         # Sub-group 2.4: Đo khoảng cách & góc
         calcBox = qt.QGroupBox("Tính khoảng cách & góc")
         calcLayout = qt.QFormLayout(calcBox)
-        calcLayout.setSpacing(6)
+        calcLayout.setSpacing(7)
 
         self.pointASelector = self._createNodeSelector(["vtkMRMLMarkupsFiducialNode"])
         self.pointBSelector = self._createNodeSelector(["vtkMRMLMarkupsFiducialNode"])
@@ -264,16 +389,22 @@ class gotxuonghamWidget(ScriptedLoadableModuleWidget, VTKObservationMixin):
         resultFrame = qt.QFrame()
         resultFrame.setStyleSheet("""
             QFrame {
-                background-color: #F5F7FA;
-                border: 1px solid #CFD8DC;
-                border-radius: 6px;
-                padding: 6px;
+                background-color: #0F172A;
+                border: 1px solid #1E293B;
+                border-radius: 8px;
             }
         """)
         resultFrameLayout = qt.QVBoxLayout(resultFrame)
-        resultFrameLayout.setContentsMargins(8, 6, 8, 6)
+        resultFrameLayout.setContentsMargins(10, 8, 10, 8)
+        resultFrameLayout.setSpacing(4)
+        resultHeader = qt.QLabel("KẾT QUẢ ĐO ĐẠC")
+        resultHeader.setStyleSheet("color: #94A3B8; font-size: 10px; font-weight: 700; letter-spacing: 0.6px; border: none;")
         self.resultLabel = qt.QLabel("Distance: — mm\nAngle: — °")
-        self.resultLabel.setStyleSheet("font-weight: bold; font-size: 13px; color: #1A237E; border: none;")
+        self.resultLabel.setWordWrap(True)
+        self.resultLabel.setStyleSheet(
+            "font-family: Consolas, 'Courier New', monospace; font-weight: 600; font-size: 12.5px; color: #E0F2FE; border: none;"
+        )
+        resultFrameLayout.addWidget(resultHeader)
         resultFrameLayout.addWidget(self.resultLabel)
         calcLayout.addRow(resultFrame)
         measureLayout.addRow(calcBox)
@@ -290,7 +421,7 @@ class gotxuonghamWidget(ScriptedLoadableModuleWidget, VTKObservationMixin):
         genioFormLayout.addRow("Đường cắt L (Curve/Line):", self.lCutCurveSelector)
 
         genioBtnRow = qt.QHBoxLayout()
-        genioBtnRow.setSpacing(6)
+        genioBtnRow.setSpacing(8)
         self.btnMirrorLCut = qt.QPushButton("B3.1: Đối xứng L-cut")
         self._styleButton(self.btnMirrorLCut, "secondary", "Tạo đường L_Mirror đối xứng qua MSP (R → L).")
         self.btnInitGenio = qt.QPushButton("B3.2: Tạo mặt phẳng cắt")
@@ -300,18 +431,19 @@ class gotxuonghamWidget(ScriptedLoadableModuleWidget, VTKObservationMixin):
         genioFormLayout.addRow(genioBtnRow)
 
         self.btnExecGenio = qt.QPushButton("B3.3: Cắt & Trượt cằm")
-        self._styleButton(self.btnExecGenio, "primary", "Thực hiện cắt cằm trên xương hàm gốc.")
+        self._styleButton(self.btnExecGenio, "primary", "Thực hiện cắt cằm trên xương hàm gốc.", size="lg")
         genioFormLayout.addRow(self.btnExecGenio)
 
         genioLabel = qt.QLabel("💡 Sau khi cắt, kéo Widget trong 3D View để trượt xương. Điểm Me sẽ tự động di chuyển theo mảnh cằm.")
         genioLabel.setWordWrap(True)
         genioLabel.setStyleSheet("""
             QLabel {
-                background-color: #FFF8E1;
-                color: #5D4037;
-                border: 1px solid #FFE082;
-                border-radius: 5px;
-                padding: 6px 8px;
+                background-color: #FFFBEB;
+                color: #78350F;
+                border: 1px solid #FDE68A;
+                border-left: 4px solid #F59E0B;
+                border-radius: 6px;
+                padding: 8px 10px;
                 font-size: 11px;
             }
         """)
@@ -329,7 +461,7 @@ class gotxuonghamWidget(ScriptedLoadableModuleWidget, VTKObservationMixin):
         paramLayout.addRow("Góc hàm mục tiêu:", self.angleSlider)
 
         self.btnStep3 = qt.QPushButton("Tính điểm Go mới")
-        self._styleButton(self.btnStep3, "primary", "Tính toán lại điểm Gonion (GoR, GoL) theo góc hàm mục tiêu.")
+        self._styleButton(self.btnStep3, "primary", "Tính toán lại điểm Gonion (GoR, GoL) theo góc hàm mục tiêu.", size="lg")
         paramLayout.addRow(self.btnStep3)
 
         # --- SECTION 5: V-LINE CUT ---
@@ -354,7 +486,7 @@ class gotxuonghamWidget(ScriptedLoadableModuleWidget, VTKObservationMixin):
         actionsFormLayout.addRow("Góc nghiêng cắt (Yaw):", self.yawSlider)
 
         self.btnStep4 = qt.QPushButton("Tạo mặt cắt & Cắt xương")
-        self._styleButton(self.btnStep4, "primary", "Dựng mặt cắt Bishop Frame và tách mảnh xương hàm.")
+        self._styleButton(self.btnStep4, "primary", "Dựng mặt cắt Bishop Frame và tách mảnh xương hàm.", size="lg")
         actionsFormLayout.addRow(self.btnStep4)
 
         # --- SECTION 6: GUIDE & EXPORT STL ---
@@ -377,18 +509,22 @@ class gotxuonghamWidget(ScriptedLoadableModuleWidget, VTKObservationMixin):
         self.shellSpinBox.setValue(2.0)
         self.shellSpinBox.setSuffix(" mm")
 
-        guideParamsLayout.addWidget(qt.QLabel("Clearance:"))
-        guideParamsLayout.addWidget(self.clearanceSpinBox)
-        guideParamsLayout.addWidget(qt.QLabel("Shell:"))
-        guideParamsLayout.addWidget(self.shellSpinBox)
+        clearanceLbl = qt.QLabel("Clearance:")
+        clearanceLbl.setStyleSheet("font-weight: 600; color: #475569;")
+        shellLbl = qt.QLabel("Shell:")
+        shellLbl.setStyleSheet("font-weight: 600; color: #475569;")
+        guideParamsLayout.addWidget(clearanceLbl)
+        guideParamsLayout.addWidget(self.clearanceSpinBox, 1)
+        guideParamsLayout.addWidget(shellLbl)
+        guideParamsLayout.addWidget(self.shellSpinBox, 1)
         exportFormLayout.addRow("Thông số máng:", guideParamsLayout)
 
         guideBtnRow = qt.QHBoxLayout()
-        guideBtnRow.setSpacing(6)
+        guideBtnRow.setSpacing(8)
         self.btnStep5 = qt.QPushButton("Tạo máng (Guide)")
-        self._styleButton(self.btnStep5, "accent", "Tạo máng hướng dẫn phẫu thuật ôm xương.")
+        self._styleButton(self.btnStep5, "accent", "Tạo máng hướng dẫn phẫu thuật ôm xương.", size="lg")
         self.btnStep6 = qt.QPushButton("Xuất STL")
-        self._styleButton(self.btnStep6, "success", "Xuất các mảnh xương và máng hướng dẫn ra file STL.")
+        self._styleButton(self.btnStep6, "success", "Xuất các mảnh xương và máng hướng dẫn ra file STL.", size="lg")
         guideBtnRow.addWidget(self.btnStep5)
         guideBtnRow.addWidget(self.btnStep6)
         exportFormLayout.addRow(guideBtnRow)
@@ -406,11 +542,11 @@ class gotxuonghamWidget(ScriptedLoadableModuleWidget, VTKObservationMixin):
 
         self.notesEntry = qt.QTextEdit()
         self.notesEntry.placeholderText = "Nhập ghi chú thêm nếu có..."
-        self.notesEntry.setMaximumHeight(64)
+        self.notesEntry.setMaximumHeight(68)
         reportFormLayout.addRow("Ghi chú:", self.notesEntry)
 
         self.btnStep7 = qt.QPushButton("Xuất XLSX Report")
-        self._styleButton(self.btnStep7, "success", "Xuất bảng thông số đo đạc và ghi chú ra file Excel (.xlsx).")
+        self._styleButton(self.btnStep7, "success", "Xuất bảng thông số đo đạc và ghi chú ra file Excel (.xlsx).", size="lg")
         self.btnStep7.clicked.connect(self.onExportXLSX)
         reportFormLayout.addRow(self.btnStep7)
 
@@ -2201,9 +2337,9 @@ class gotxuonghamLogic(ScriptedLoadableModuleLogic):
 
         # ==== CẤU HÌNH BISHOP FRAME ====
         SAMPLES     = 420
-        LAT_OUT_MM  = 20.0      # Độ rộng ribbon phía ngoài (Lateral Out)
-        MED_IN_MM   = 35.0      # Độ rộng ribbon phía trong/cắt xương (Medial In)
-        END_EXT_MM  = 50.0      # Kéo dài đầu/đuôi OC
+        LAT_OUT_MM  = 25.0      # Độ rộng ribbon phía ngoài (Lateral Out)
+        MED_IN_MM   = 45.0      # Độ rộng ribbon phía trong/cắt xương (Medial In)
+        END_EXT_MM  = 60.0      # Kéo dài đầu/đuôi OC
 
         O_msp = self.msp_origin
         N_msp = self.msp_normal
@@ -2396,7 +2532,7 @@ class gotxuonghamLogic(ScriptedLoadableModuleLogic):
             Làm kín polydata hở thành khối đặc (watertight) + làm mịn mạnh.
             """
 
-            if poly is None:
+            if poly is None or poly.GetNumberOfPoints() == 0 or poly.GetNumberOfCells() == 0:
                 return None
 
             # -----------------------------
@@ -2408,9 +2544,9 @@ class gotxuonghamLogic(ScriptedLoadableModuleLogic):
             img = vtk.vtkImageData()
             img.SetSpacing(spacing, spacing, spacing)
             img.SetDimensions(
-                int((bounds[1]-bounds[0])/spacing)+10,
-                int((bounds[3]-bounds[2])/spacing)+10,
-                int((bounds[5]-bounds[4])/spacing)+10
+                max(2, int((bounds[1]-bounds[0])/spacing)+10),
+                max(2, int((bounds[3]-bounds[2])/spacing)+10),
+                max(2, int((bounds[5]-bounds[4])/spacing)+10)
             )
             img.SetOrigin(bounds[0]-spacing*5, bounds[2]-spacing*5, bounds[4]-spacing*5)
             img.AllocateScalars(vtk.VTK_UNSIGNED_CHAR, 1)
@@ -2487,20 +2623,25 @@ class gotxuonghamLogic(ScriptedLoadableModuleLogic):
         if bone_L_pd:
             self.create_model_node("bone_2", bone_L_pd, color=(1.0, 0.9, 0.5), opacity=1)
 
-        # Gom bone_1 và bone_2 thành temp_mand_after_right_left
-        if bone_R_pd or bone_L_pd:
-            append_bones = vtk.vtkAppendPolyData()
-            if bone_R_pd:
-                append_bones.AddInputData(bone_R_pd)
-            if bone_L_pd:
-                append_bones.AddInputData(bone_L_pd)
-            append_bones.Update()
+        # Gom kết quả sau khi cắt cả 2 bên (trái & phải) thành temp_mand_after_right_left, làm kín như bone_1 & bone_2
+        mand_after_both = None
+        if ribbon_R_pd and ribbon_L_pd:
+            try:
+                _, mand_after_both = self.split_bone_by_sheet(
+                    temp_mand_after_right, ribbon_L_pd, self.msp_origin, self.msp_normal
+                )
+            except Exception as e:
+                print("Lỗi cắt gộp 2 bên (temp_mand_after_right_left):", e)
+                mand_after_both = temp_mand_after_right
+        elif ribbon_R_pd:
+            mand_after_both = temp_mand_after_right
+        elif ribbon_L_pd:
+            mand_after_both = temp_mand_after_left
 
-            clean_bones = vtk.vtkCleanPolyData()
-            clean_bones.SetInputConnection(append_bones.GetOutputPort())
-            clean_bones.Update()
-
-            self.create_model_node("temp_mand_after_right_left", clean_bones.GetOutput(), color=(1.0, 0.9, 0.5), opacity=1)
+        if mand_after_both:
+            mand_after_both = make_watertight_solid(mand_after_both)
+            if mand_after_both:
+                self.create_model_node("temp_mand_after_right_left", mand_after_both, color=(0.9, 0.9, 0.9), opacity=1)
 
         # if mand_final:
         #     self.create_model_node("mandible_final", mand_final, color=(0.9, 0.9, 0.9), opacity=1.0)
@@ -2885,6 +3026,33 @@ class gotxuonghamLogic(ScriptedLoadableModuleLogic):
         c=vtk.vtkClipPolyData(); c.SetInputData(bone); c.SetClipFunction(imp); c.SetValue(0)
         c.InsideOutOff(); c.Update(); p1=self.keep_largest_island(c.GetOutput())
         c.InsideOutOn(); c.Update(); p2=self.keep_largest_island(c.GetOutput())
+
+        # Đóng nắp mặt cắt bằng chính phần sheet nằm bên trong bone
+        imp_bone = vtk.vtkImplicitPolyDataDistance()
+        imp_bone.SetInput(bone)
+        cap_clip = vtk.vtkClipPolyData()
+        cap_clip.SetInputData(sheet)
+        cap_clip.SetClipFunction(imp_bone)
+        cap_clip.SetValue(0)
+        cap_clip.InsideOutOn()
+        cap_clip.Update()
+        cap_pd = cap_clip.GetOutput()
+
+        def cap_fragment(frag):
+            if cap_pd and cap_pd.GetNumberOfPoints() > 0 and frag and frag.GetNumberOfPoints() > 0:
+                app = vtk.vtkAppendPolyData()
+                app.AddInputData(frag)
+                app.AddInputData(cap_pd)
+                app.Update()
+                cl = vtk.vtkCleanPolyData()
+                cl.SetInputConnection(app.GetOutputPort())
+                cl.Update()
+                return cl.GetOutput()
+            return frag
+
+        p1 = cap_fragment(p1)
+        p2 = cap_fragment(p2)
+
         c1=np.array(self.get_center(p1)); c2=np.array(self.get_center(p2))
         if abs(np.dot(c1-msp_o, msp_n)) > abs(np.dot(c2-msp_o, msp_n)): return p1, p2
         return p2, p1
