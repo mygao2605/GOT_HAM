@@ -1842,8 +1842,8 @@ class gotxuonghamLogic(ScriptedLoadableModuleLogic):
         R = np.eye(3) - 2 * np.dot(nn, nn.T); t = 2 * np.dot(nn.T, oo) * nn
         m = vtk.vtkMatrix4x4()
         for r in range(3):
-            for c in range(3): m.SetElement(r,c, R[r,c])
-            m.SetElement(r, 3, t[r])
+            for c in range(3): m.SetElement(r, c, float(R[r, c]))
+            m.SetElement(r, 3, float(t[r, 0]))
         cloned = slicer.mrmlScene.CopyNode(src); cloned.SetName(src.GetName() + suffix)
         trans = vtk.vtkTransform(); trans.SetMatrix(m)
         pdf = vtk.vtkTransformPolyDataFilter(); pdf.SetInputData(cloned.GetPolyData()); pdf.SetTransform(trans); pdf.Update()
@@ -3000,8 +3000,8 @@ class gotxuonghamLogic(ScriptedLoadableModuleLogic):
         R = np.eye(3) - 2 * np.dot(nn, nn.T); t = 2 * np.dot(nn.T, oo) * nn
         m = vtk.vtkMatrix4x4()
         for r in range(3):
-            for c in range(3): m.SetElement(r,c, R[r,c])
-            m.SetElement(r, 3, t[r])
+            for c in range(3): m.SetElement(r, c, float(R[r, c]))
+            m.SetElement(r, 3, float(t[r, 0]))
         cloned = slicer.mrmlScene.CopyNode(src); cloned.SetName(src.GetName() + suffix)
         trans = vtk.vtkTransform(); trans.SetMatrix(m)
         pdf = vtk.vtkTransformPolyDataFilter(); pdf.SetInputData(cloned.GetPolyData()); pdf.SetTransform(trans); pdf.Update()
